@@ -44,7 +44,7 @@ over the reals; any approximation is declared and bounded.</p>
 twice. The compiler is written in Rust and generates native code.</p>
 
 <h2 id="example">An example</h2>
-<!-- presk's examples/spec/layernorm/layernorm.psk at v0.18.2, unchanged since v0.17.2 (the specification's programs
+<!-- presk's examples/spec/layernorm/layernorm.psk at v0.19.0, unchanged since v0.17.2 (the specification's programs
      moved there, D198), the LayerNorm module, verbatim (comments shortened). -->
 <pre><code>module LayerNorm{D : dim} {
   param γ : ℝ[D]  init = ones     -- gain
@@ -63,8 +63,8 @@ twice. The compiler is written in Rust and generates native code.</p>
 <code>D</code>, checked once for every value of <code>D</code>. It is one of
 the specification's example programs, which the compiler uses as its test
 suite.</p>
-<!-- The output of `presk check layernorm.psk --summary` in examples/spec/layernorm/ at 0.18.2 (the file also
-     holds an RMSNorm module), verbatim, 2026-11-19; the same as at 0.17.1, 0.17.2 and 0.18.0. -->
+<!-- The output of `presk check layernorm.psk --summary` in examples/spec/layernorm/ at 0.19.0 (the file also
+     holds an RMSNorm module), verbatim, 2026-12-01; the same as at 0.17.1, 0.17.2, 0.18.0 and 0.18.2. -->
 <pre><code>$ presk check layernorm.psk --summary
 layernorm.psk LayerNorm.apply : ℝ[..., model: D]
     let μ : ℝ[...]
@@ -111,8 +111,8 @@ scripts and fonts and loads nothing else. The files it names beside it
 writes them.</p>
 
 <h2 id="status">Where it stands</h2>
-<!-- In step with presk-specs/docs/status-2026-11-18-0.18.2.md (version 0.18.2, tagged 2026-11-19), the
-     0.18.0 note it follows (status-2026-11-14-0.18.0.md) and the
+<!-- In step with presk-specs/docs/status-2026-11-23-0.19.0.md (version 0.19.0, tagged 2026-12-01), the
+     notes it follows (status-2026-11-18-0.18.2.md, status-2026-11-14-0.18.0.md) and the
      compiler's CHANGELOG; what fails is said to fail. Each number's record is in the comment beside it. -->
 <!-- The funding sentence is the user's (2026-11-12). -->
 <p>Presk is a research project at Mines Paris – PSL, funded by the French
@@ -215,6 +215,38 @@ those that fail are reported as failing:</p>
   times, short of the 0.85 set in advance, and the 24-bit format is
   slower than 32-bit numbers. The other new formats are still only
   emulated.</li>
+  <!-- D221–D228 (0.19.0; status-2026-11-23-0.19.0.md §1, §3 and §5): CB2, the f64 gap 2.6e-15 to 1.9e-12 of the
+       largest output, on 8 to 16 inputs each; CB4, 58 666 decisions in f32 against the references' float32,
+       none differs; CB3 (a) resnet20's SGD step within 5.2e-13 of PyTorch's in float64, (b) fails as written,
+       BERT-large's AdamW step within 1e-8 on 65 tensors of 69, the other four rounding noise of two zero-gradient
+       biases; CB1's clause on a state's update in the exported C fails as written; CB5, one input of each at 128
+       bits, the f64 run 1.2e-15 to 2.9e-13 of the largest output from it, under the cond bound, vacuous on five
+       rows of six (Llama 3.1 8B's block 0: 3e-4); Whisper's encoder 88 h, its decoder 16 h; CB6, ResNet-50 at
+       eps*(1 %) = 6.348e-3: gap 2.4x on 1 000 held-out images, 59 over, 0 decisions changed, 4.6 % more traffic
+       than all-f32, whose gap is 300 times smaller; CB7, 8.19x PyTorch eager in C under the plan, 63.8x under the
+       default layout, the convolutions untiled. -->
+  <li>Since version 0.19.0 the language has what image models need: a
+  convolution, written as a sum over the positions of a sliding window, a
+  maximum over a region, and the statistics a model keeps between runs.
+  Seven well-known benchmarks are written in it and run on the weights
+  their authors published: an image classifier (ResNet-50), an object
+  detector (YOLO11-L), a speech recognizer (Whisper Large v3), a
+  question-answering model (BERT-large), a large language model (Llama
+  3.1 8B Instruct), and two trainings. In 64-bit numbers each gives its
+  reference's outputs to 12 digits or more, and in 32-bit numbers none of
+  58&nbsp;666 decisions differs from its reference's. Two tests fail as
+  written: the exported C programs cannot yet update a model's
+  statistics, and the question-answering model's training step matches
+  its reference on 65 of its 69 tensors, the other four holding only
+  rounding noise. One input of each model, run through the exact
+  reference, confirms the 64-bit results, but on every model except one
+  block of the language model the bound the compiler proves on their
+  error is too loose to say anything. A budget on the classifier's error,
+  read off its decisions on 1&nbsp;000 images, is exceeded 2.4 times on
+  1&nbsp;000 others, though no decision changes, and the formats chosen
+  for it cost more than plain 32-bit numbers, which are 300 times more
+  accurate. Convolutions are still slow: the classifier takes 8.2 times
+  PyTorch's time.</li>
   <li>Work on GPUs has not started, and serving recomputes the whole
   context for every new word.</li>
 </ul>
@@ -227,7 +259,7 @@ those that fail are reported as failing:</p>
 </table>
 
 <h2 id="install">Install</h2>
-<!-- The crate `presk` on crates.io, published from the public repository at 0.18.2 (presk's CONTRIBUTING.md). -->
+<!-- The crate `presk` on crates.io, published from the public repository at 0.19.0 (presk's CONTRIBUTING.md). -->
 <pre><code>cargo install presk
 presk --help</code></pre>
 <p class="note">Building it needs a Rust toolchain (1.85 or later),
@@ -239,10 +271,11 @@ PyTorch export generates.</p>
 <h2 id="source">Source</h2>
 <p>The compiler is published under the Apache License 2.0 at
 <a href="https://github.com/presk-lang/presk">github.com/presk-lang/presk</a>:
-the whole compiler at version 0.18.2, with one commit per version since
+the whole compiler at version 0.19.0, with one commit per version since
 0.1.0. Every program written in Presk is in its <code>examples/</code>:
 the specification's example programs, which serve as its test suite, the
-tutorial's programs, BERT-large and Llama. The scripts behind every
+tutorial's programs, and the benchmark models: ResNet-50, YOLO11-L,
+Whisper, BERT-large and Llama. The scripts behind every
 measurement are in <code>experiments/</code>. The specification's own
 repository will follow.</p>
 
@@ -251,7 +284,7 @@ repository will follow.</p>
 <pre><code>@software{presk2026,
   author  = {{Centre de recherche en informatique, Mines Paris, PSL}},
   title   = {Presk: a compiler for neural networks with exact real semantics},
-  version = {0.18.2},
+  version = {0.19.0},
   year    = {2026},
   url     = {https://github.com/presk-lang/presk},
   license = {Apache-2.0}
